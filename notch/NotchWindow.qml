@@ -3,6 +3,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Services.Pipewire
+import Quickshell.Services.UPower
 import QtQuick
 import QtQuick.Shapes
 import Qt5Compat.GraphicalEffects
@@ -954,6 +955,54 @@ PanelWindow {
         }
     }
 
+    function syncBatteryState(newPct: int, newStatus: string): void {
+        // Detect charger plugged in!
+        if (root.prevBatteryStatus !== "" &&
+            root.prevBatteryStatus !== "Charging" &&
+            root.prevBatteryStatus !== "Full" &&
+            (newStatus === "Charging" || newStatus === "Full") &&
+            (root.showBatteryRage || newPct <= root.lowBatteryThreshold + 5)) {
+            root.triggerChargerRelief();
+        }
+        if (newStatus === "Charging" || newStatus === "Full") {
+            root.isBatterySnoozed = false;
+            root.testRageOverride = false;
+        }
+
+        root.prevBatteryStatus = newStatus;
+        root.batteryPct = newPct;
+        root.batteryStatus = newStatus;
+    }
+
+    // Real-time D-Bus UPower listener (instant 0ms reaction when AC charger is plugged/unplugged)
+    readonly property var upowerDev: UPower.displayDevice
+    Connections {
+        target: UPower
+        function onOnBatteryChanged() {
+            var pct = root.upowerDev ? Math.round(root.upowerDev.percentage * 100) : root.batteryPct;
+            var st = UPower.onBattery ? "Discharging" : (pct >= 100 ? "Full" : "Charging");
+            root.syncBatteryState(pct, st);
+        }
+    }
+    Connections {
+        target: root.upowerDev
+        function onStateChanged() {
+            if (!root.upowerDev) return;
+            var pct = Math.round(root.upowerDev.percentage * 100);
+            var st = "Discharging";
+            if (!UPower.onBattery || root.upowerDev.state === UPowerDeviceState.Charging || root.upowerDev.state === UPowerDeviceState.PendingCharge) {
+                st = (root.upowerDev.state === UPowerDeviceState.FullyCharged || pct >= 100) ? "Full" : "Charging";
+            } else if (root.upowerDev.state === UPowerDeviceState.FullyCharged) {
+                st = "Full";
+            }
+            root.syncBatteryState(pct, st);
+        }
+        function onPercentageChanged() {
+            if (!root.upowerDev) return;
+            root.batteryPct = Math.round(root.upowerDev.percentage * 100);
+        }
+    }
+
     Process {
         id: notchStatusProc
         command: ["python3", Quickshell.shellDir + "/notch/status.py"]
@@ -966,22 +1015,7 @@ PanelWindow {
                         let d = JSON.parse(raw);
                         let newPct = d.battery_pct !== undefined ? d.battery_pct : root.batteryPct;
                         let newStatus = d.battery_status !== undefined ? d.battery_status : root.batteryStatus;
-
-                        // Detect charger plugged in!
-                        if (root.prevBatteryStatus !== "" &&
-                            root.prevBatteryStatus !== "Charging" &&
-                            newStatus === "Charging" &&
-                            (root.showBatteryRage || newPct <= root.lowBatteryThreshold + 5)) {
-                            root.triggerChargerRelief();
-                        }
-                        if (newStatus === "Charging") {
-                            root.isBatterySnoozed = false;
-                            root.testRageOverride = false;
-                        }
-
-                        root.prevBatteryStatus = newStatus;
-                        root.batteryPct = newPct;
-                        root.batteryStatus = newStatus;
+                        root.syncBatteryState(newPct, newStatus);
                         if (d.wifi_ssid !== undefined) root.activeWifiSsid = d.wifi_ssid;
                         if (d.wifi_connected !== undefined) root.activeWifiConnected = d.wifi_connected;
                     }

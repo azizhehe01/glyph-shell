@@ -163,6 +163,47 @@ APP_DIRS = [
     '/var/lib/flatpak/exports/share/applications',
 ]
 icon_cache = {}
+wmclass_map = None
+def get_wmclass_map():
+    global wmclass_map
+    if wmclass_map is not None:
+        return wmclass_map
+    wmclass_map = {}
+    for d in APP_DIRS:
+        if not os.path.isdir(d):
+            continue
+        try:
+            entries = os.listdir(d)
+        except Exception:
+            continue
+        for fn in entries:
+            if not fn.endswith('.desktop'):
+                continue
+            p = os.path.join(d, fn)
+            if not os.path.isfile(p):
+                continue
+            icon_v = ''
+            wm_v = ''
+            try:
+                with open(p, 'r', encoding='utf-8', errors='ignore') as f:
+                    for line in f:
+                        if line.startswith('Icon=') and not icon_v:
+                            icon_v = line.split('=', 1)[1].strip()
+                        elif line.startswith('StartupWMClass=') and not wm_v:
+                            wm_v = line.split('=', 1)[1].strip()
+                        if icon_v and wm_v:
+                            break
+            except Exception:
+                continue
+            if not icon_v:
+                continue
+            if wm_v:
+                wmclass_map.setdefault(wm_v.lower(), icon_v)
+            stem = fn[:-8].lower()
+            if '.' in stem:
+                wmclass_map.setdefault(stem.rsplit('.', 1)[-1], icon_v)
+    return wmclass_map
+
 def resolve_app_icon(cls):
     if not cls:
         return ''
@@ -188,6 +229,8 @@ def resolve_app_icon(cls):
                     break
         if icon_val:
             break
+    if not icon_val:
+        icon_val = get_wmclass_map().get(key, '')
     res = ''
     if icon_val:
         if icon_val.startswith('/') and os.path.isfile(icon_val):

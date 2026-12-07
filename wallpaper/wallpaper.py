@@ -33,12 +33,34 @@ ASCII_STATE_FILE = os.path.join(GLYPH_CACHE_DIR, "ascii_state.json")
 LOCK_SYMLINK = "/tmp/nothing_lock_wallpaper"
 
 VALID_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
+CONVERT_EXTS = {".avif", ".heic", ".heif"}
 
 
 def ensure_dirs_and_migrate():
     os.makedirs(PRIMARY_WP_DIR, exist_ok=True)
     os.makedirs(THUMBS_DIR, exist_ok=True)
     os.makedirs(GLYPH_CACHE_DIR, exist_ok=True)
+
+    # Auto-convert unsupported formats (.avif/.heic) to .png via ffmpeg so awww/PIL/Qt handle them natively
+    ffmpeg_bin = shutil.which("ffmpeg")
+    if ffmpeg_bin and os.path.isdir(PRIMARY_WP_DIR):
+        for fname in os.listdir(PRIMARY_WP_DIR):
+            stem, ext = os.path.splitext(fname)
+            if ext.lower() in CONVERT_EXTS:
+                src = os.path.join(PRIMARY_WP_DIR, fname)
+                dst = os.path.join(PRIMARY_WP_DIR, stem + ".png")
+                if os.path.isfile(src) and not os.path.exists(dst):
+                    try:
+                        res = subprocess.run(
+                            [ffmpeg_bin, "-y", "-i", src, "-frames:v", "1", dst],
+                            stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL,
+                            timeout=10,
+                        )
+                        if res.returncode == 0 and os.path.isfile(dst) and os.path.getsize(dst) > 0:
+                            os.remove(src)
+                    except Exception:
+                        pass
 
 
 def get_current_wallpaper():
