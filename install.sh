@@ -109,27 +109,36 @@ find "$SCRIPT_DIR" -type f \( -name "*.sh" -o -name "*.py" \) -exec chmod +x {} 
 printf "  ${C_GREEN}✓${C_RESET} Seluruh background service & launcher script sudah executable.\n"
 
 # -----------------------------------------------------------------------------
-# 4. Hyprland Autostart, Keybindings & Lockscreen Integrasi
+# 4. Hyprland Autostart, Keybindings, Windowrules, Idle & Scripts Integrasi
 # -----------------------------------------------------------------------------
-printf "\n${C_BOLD}[4/5] Mengintegrasikan Config Hyprland (Autostart, Keybinds & Lockscreen)...${C_RESET}\n"
-mkdir -p "$HYPR_DIR/conf/keybindings"
+printf "\n${C_BOLD}[4/5] Mengintegrasikan Config Hyprland (Autostart, Keybinds, Windowrules, Idle & Scripts)...${C_RESET}\n"
+mkdir -p "$HYPR_DIR/conf/keybindings" "$HYPR_DIR/conf/windowrules" "$HYPR_DIR/conf/decorations" "$HYPR_DIR/conf/animations" "$HYPR_DIR/scripts"
 
-# Symlink Hyprland autostart.lua & keybindings/default.lua (with safe .bak backup)
-if [[ -f "$SCRIPT_DIR/hypr/autostart.lua" ]]; then
-    if [[ -f "$HYPR_DIR/conf/autostart.lua" && ! -L "$HYPR_DIR/conf/autostart.lua" ]]; then
-        cp "$HYPR_DIR/conf/autostart.lua" "$HYPR_DIR/conf/autostart.lua.bak"
+link_hypr_file() {
+    local src="$1"
+    local dst="$2"
+    local label="$3"
+    if [[ -f "$src" ]]; then
+        if [[ -f "$dst" && ! -L "$dst" ]]; then
+            cp "$dst" "${dst}.bak"
+        fi
+        ln -sfn "$src" "$dst"
+        printf "  ${C_GREEN}✓${C_RESET} Symlink %-22s: %s\n" "$label" "$dst"
     fi
-    ln -sfn "$SCRIPT_DIR/hypr/autostart.lua" "$HYPR_DIR/conf/autostart.lua"
-    printf "  ${C_GREEN}✓${C_RESET} Symlink Hyprland Autostart: %s/conf/autostart.lua\n" "$HYPR_DIR"
-fi
+}
 
-if [[ -f "$SCRIPT_DIR/hypr/keybindings.lua" ]]; then
-    if [[ -f "$HYPR_DIR/conf/keybindings/default.lua" && ! -L "$HYPR_DIR/conf/keybindings/default.lua" ]]; then
-        cp "$HYPR_DIR/conf/keybindings/default.lua" "$HYPR_DIR/conf/keybindings/default.lua.bak"
-    fi
-    ln -sfn "$SCRIPT_DIR/hypr/keybindings.lua" "$HYPR_DIR/conf/keybindings/default.lua"
-    printf "  ${C_GREEN}✓${C_RESET} Symlink Hyprland Keybinds: %s/conf/keybindings/default.lua\n" "$HYPR_DIR"
-fi
+link_hypr_file "$SCRIPT_DIR/hypr/autostart.lua"   "$HYPR_DIR/conf/autostart.lua"           "Hyprland Autostart"
+link_hypr_file "$SCRIPT_DIR/hypr/keybindings.lua" "$HYPR_DIR/conf/keybindings/default.lua" "Hyprland Keybinds"
+link_hypr_file "$SCRIPT_DIR/hypr/windowrules.lua" "$HYPR_DIR/conf/windowrules/default.lua" "Hyprland Windowrules"
+link_hypr_file "$SCRIPT_DIR/hypr/decorations.lua" "$HYPR_DIR/conf/decorations/default.lua" "Hyprland Decorations"
+link_hypr_file "$SCRIPT_DIR/hypr/animations.lua"  "$HYPR_DIR/conf/animations/default.lua"  "Hyprland Animations"
+link_hypr_file "$SCRIPT_DIR/hypr/hypridle.conf"   "$HYPR_DIR/hypridle.conf"                "Hypridle Config"
+
+for sh_file in "$SCRIPT_DIR/hypr/scripts/"*.sh; do
+    [[ -f "$sh_file" ]] || continue
+    base_sh="$(basename "$sh_file")"
+    link_hypr_file "$sh_file" "$HYPR_DIR/scripts/$base_sh" "Script ($base_sh)"
+done
 
 # Symlink hyprlock.conf (emergency fallback only)
 if [[ -f "$SCRIPT_DIR/lockscreen/hyprlock.conf" ]]; then
