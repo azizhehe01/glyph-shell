@@ -370,7 +370,7 @@ PanelWindow {
     // ---------------------------------------------------------------------
     readonly property int baseBodyW: 168
     readonly property int volumeBodyW: 248
-    readonly property int statusBodyW: Math.max(336, Math.min(500, Math.ceil(statusPeekRow.implicitWidth) + 38))
+    readonly property int statusBodyW: Math.max(336, Math.min(540, Math.ceil(statusPeekRow.implicitWidth) + 38))
     readonly property int reliefBodyW: 420
     readonly property int rageBodyW: 468
     readonly property int displayBodyW: 460
@@ -1031,6 +1031,49 @@ PanelWindow {
         onTriggered: {
             if (!notchStatusProc.running) notchStatusProc.running = true;
         }
+    }
+
+    // ---------------------------------------------------------------------
+    // System Update Indicator (Fedora DNF + Flatpak, 24h Cache + Manual Refresh)
+    // ---------------------------------------------------------------------
+    property var updatesData: ({ "total": 0, "dnf_count": 0, "flatpak_count": 0, "updated_at": "", "packages": [] })
+    readonly property int pendingUpdatesCount: (updatesData && updatesData.total) ? updatesData.total : 0
+    property bool checkingUpdates: false
+
+    function checkUpdates(forceRefresh: bool): void {
+        if (updatesCheckProc.running) return;
+        root.checkingUpdates = true;
+        updatesCheckProc.mode = forceRefresh ? "refresh" : "status";
+        updatesCheckProc.running = true;
+    }
+
+    Process {
+        id: updatesCheckProc
+        property string mode: "status"
+        command: ["python3", Quickshell.shellDir + "/settings/updates.py", mode]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.checkingUpdates = false;
+                try {
+                    let raw = this.text.trim();
+                    if (raw) root.updatesData = JSON.parse(raw);
+                } catch (e) {}
+            }
+        }
+    }
+
+    Timer {
+        interval: 86400000 // 24 hours
+        running: true
+        repeat: true
+        onTriggered: root.checkUpdates(true)
+    }
+
+    IpcHandler {
+        target: "updates"
+        function refresh(): void { root.checkUpdates(true); }
+        function reload(): void { root.checkUpdates(false); }
     }
 
     // Hover detection:
@@ -1749,6 +1792,38 @@ PanelWindow {
                     width: Math.min(implicitWidth, 185)
                     elide: Text.ElideRight
                     maximumLineCount: 1
+                }
+            }
+
+            // 4. Optional Update Indicator Segment (visible only when updates > 0)
+            Rectangle {
+                visible: root.pendingUpdatesCount > 0
+                width: 3
+                height: 3
+                radius: 1.5
+                color: Qt.rgba(1.0, 1.0, 1.0, 0.32)
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
+            Row {
+                visible: root.pendingUpdatesCount > 0
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 5
+
+                Rectangle {
+                    width: 6
+                    height: 6
+                    radius: 3
+                    color: "#D71921"
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "↑ " + root.pendingUpdatesCount
+                    font.family: fontNdot57.name || "monospace"
+                    font.pixelSize: 14
+                    color: "#FFFFFF"
                 }
             }
             }

@@ -174,9 +174,12 @@ PanelWindow {
     property bool isCurrentTrackSaved: false
     property string toastMessage: ""
 
-    // Notification Server reference & history list
+    // Notification Server & Notch references
     property var notifServer: null
+    property var notchRef: null
     readonly property var notifHistory: (notifServer && notifServer.historyList) ? notifServer.historyList : []
+    readonly property int pendingUpdatesCount: notchRef ? notchRef.pendingUpdatesCount : 0
+    readonly property bool checkingUpdates: notchRef ? notchRef.checkingUpdates : false
 
     // Drawer dimensions
     readonly property int drawerW: 380
@@ -547,30 +550,114 @@ PanelWindow {
                     }
                 }
 
-                // Close Button (✕)
-                Rectangle {
+                // Right Header Actions: Update Pill + Manual Refresh + Close (✕)
+                Row {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 24
-                    height: 24
-                    radius: 12
-                    color: closeBtnArea.containsMouse ? Qt.rgba(1, 1, 1, 0.20) : Qt.rgba(1, 1, 1, 0.08)
-                    border.width: 1
-                    border.color: Qt.rgba(1, 1, 1, 0.14)
+                    spacing: 6
 
-                    Text {
-                        anchors.centerIn: parent
-                        text: "✕"
-                        font.pixelSize: 10
-                        color: "#FFFFFF"
+                    // System Update Indicator Pill (visible when updates > 0)
+                    Rectangle {
+                        visible: root.pendingUpdatesCount > 0
+                        height: 24
+                        width: updatePillRow.implicitWidth + 14
+                        radius: 12
+                        color: updatePillMa.containsMouse ? Qt.rgba(0.84, 0.10, 0.13, 0.34) : Qt.rgba(0.84, 0.10, 0.13, 0.20)
+                        border.width: 1
+                        border.color: Qt.rgba(0.84, 0.10, 0.13, 0.65)
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        Row {
+                            id: updatePillRow
+                            anchors.centerIn: parent
+                            spacing: 5
+
+                            Rectangle {
+                                width: 5
+                                height: 5
+                                radius: 2.5
+                                color: "#D71921"
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+
+                            Text {
+                                text: "↑ " + root.pendingUpdatesCount
+                                font.family: fontNdot57.name || "monospace"
+                                font.pixelSize: 11
+                                color: "#FFFFFF"
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+                        }
+
+                        MouseArea {
+                            id: updatePillMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (root.notchRef && root.notchRef.updatesData) {
+                                    var d = root.notchRef.updatesData;
+                                    root.showToast("UPDATES: " + (d.dnf_count || 0) + " DNF · " + (d.flatpak_count || 0) + " FLATPAK");
+                                }
+                            }
+                        }
                     }
 
-                    MouseArea {
-                        id: closeBtnArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.close()
+                    // Manual Refresh Updates Button (↻)
+                    Rectangle {
+                        width: 24
+                        height: 24
+                        radius: 12
+                        color: refreshUpdMa.containsMouse ? Qt.rgba(1, 1, 1, 0.20) : Qt.rgba(1, 1, 1, 0.08)
+                        border.width: 1
+                        border.color: Qt.rgba(1, 1, 1, 0.14)
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: root.checkingUpdates ? "…" : "↻"
+                            font.pixelSize: 12
+                            color: root.checkingUpdates ? "#D71921" : "#FFFFFF"
+                        }
+
+                        MouseArea {
+                            id: refreshUpdMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (root.notchRef) {
+                                    root.notchRef.checkUpdates(true);
+                                    root.showToast("Checking DNF & Flatpak updates...");
+                                }
+                            }
+                        }
+                    }
+
+                    // Close Button (✕)
+                    Rectangle {
+                        width: 24
+                        height: 24
+                        radius: 12
+                        color: closeBtnArea.containsMouse ? Qt.rgba(1, 1, 1, 0.20) : Qt.rgba(1, 1, 1, 0.08)
+                        border.width: 1
+                        border.color: Qt.rgba(1, 1, 1, 0.14)
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "✕"
+                            font.pixelSize: 10
+                            color: "#FFFFFF"
+                        }
+
+                        MouseArea {
+                            id: closeBtnArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.close()
+                        }
                     }
                 }
             }

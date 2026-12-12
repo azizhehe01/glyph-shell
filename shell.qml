@@ -38,6 +38,7 @@ ShellRoot {
     SidebarWindow {
         id: musicSidebar
         notifServer: notifPopup
+        notchRef: topNotch
     }
 
     LauncherWindow {
