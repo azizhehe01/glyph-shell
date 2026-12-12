@@ -9,11 +9,11 @@ hl.config({
     },
     decoration = {
         rounding = 10,
-        active_opacity = 1.0,
-        inactive_opacity = 0.3,
+        active_opacity = 1.00,
+        inactive_opacity = 0.35,
         fullscreen_opacity = 1.0,
         dim_inactive = true,
-        dim_strength = 0.18,
+        dim_strength = 0.10,
         rounding_power = 2,
 
         shadow = {
@@ -25,8 +25,8 @@ hl.config({
 
         blur = {
             enabled   = true,
-            size      = 10,
-            passes    = 3,
+            size      = 1,
+            passes    = 2,
             new_optimizations = on,
             ignore_opacity = true,
             xray = false,
@@ -95,6 +95,13 @@ hl.layer_rule({
 hl.layer_rule({
     name = "quickshell-overview",
     match = { namespace = "quickshell:overview" },
+    blur = true,
+    ignore_alpha = 0.1,
+})
+
+hl.layer_rule({
+    name = "quickshell-settings",
+    match = { namespace = "quickshell:settings" },
     blur = true,
     ignore_alpha = 0.1,
 })

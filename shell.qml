@@ -13,6 +13,7 @@ import "keybinds"
 import "overview"
 import "power"
 import "lockscreen"
+import "settings"
 
 ShellRoot {
     DesktopWidgetsWindow {
@@ -39,6 +40,7 @@ ShellRoot {
         id: musicSidebar
         notifServer: notifPopup
         notchRef: topNotch
+        settingsRef: glyphSettings
     }
 
     LauncherWindow {
@@ -74,5 +76,10 @@ ShellRoot {
     LockscreenWindow {
         id: lockscreenWindow
         asciiWallpaperRef: asciiWallpaper
+    }
+
+    SettingsWindow {
+        id: glyphSettings
+        notchRef: topNotch
     }
 }

@@ -174,9 +174,10 @@ PanelWindow {
     property bool isCurrentTrackSaved: false
     property string toastMessage: ""
 
-    // Notification Server & Notch references
+    // Notification Server, Notch & Settings references
     property var notifServer: null
     property var notchRef: null
+    property var settingsRef: null
     readonly property var notifHistory: (notifServer && notifServer.historyList) ? notifServer.historyList : []
     readonly property int pendingUpdatesCount: notchRef ? notchRef.pendingUpdatesCount : 0
     readonly property bool checkingUpdates: notchRef ? notchRef.checkingUpdates : false
@@ -630,6 +631,35 @@ PanelWindow {
                                     root.notchRef.checkUpdates(true);
                                     root.showToast("Checking DNF & Flatpak updates...");
                                 }
+                            }
+                        }
+                    }
+
+                    // Open Glyph Settings Button (⚙)
+                    Rectangle {
+                        width: 24
+                        height: 24
+                        radius: 12
+                        color: openSetMa.containsMouse ? Qt.rgba(1, 1, 1, 0.20) : Qt.rgba(1, 1, 1, 0.08)
+                        border.width: 1
+                        border.color: Qt.rgba(1, 1, 1, 0.14)
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "⚙"
+                            font.pixelSize: 12
+                            color: "#FFFFFF"
+                        }
+
+                        MouseArea {
+                            id: openSetMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                root.close();
+                                if (root.settingsRef) root.settingsRef.open();
                             }
                         }
                     }
