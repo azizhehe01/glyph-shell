@@ -96,6 +96,12 @@ PanelWindow {
     //   "never"           : Selalu tampilkan notch
     property string autoHideMode: "any_window"
 
+    function applyShellPrefs(hideMode: string, volMs: int, briMs: int): void {
+        if (hideMode && hideMode !== "") root.autoHideMode = hideMode;
+        if (volMs >= 600 && volMs <= 3000) root.volumeTimeoutMs = volMs;
+        if (briMs >= 600 && briMs <= 3000) root.brightnessTimeoutMs = briMs;
+    }
+
     // Reserve the notch height so tiled windows start below it.
     // Default false agar jendela aplikasi dapat ruang layar penuh 100% tanpa terpotong 38px
     property bool reserveSpace: false
@@ -1036,6 +1042,7 @@ PanelWindow {
     // ---------------------------------------------------------------------
     // System Update Indicator (Fedora DNF + Flatpak, 24h Cache + Manual Refresh)
     // ---------------------------------------------------------------------
+    property var settingsRef: null
     property var updatesData: ({ "total": 0, "dnf_count": 0, "flatpak_count": 0, "updated_at": "", "packages": [] })
     readonly property int pendingUpdatesCount: (updatesData && updatesData.total) ? updatesData.total : 0
     property bool checkingUpdates: false
@@ -1805,25 +1812,41 @@ PanelWindow {
                 anchors.verticalCenter: parent.verticalCenter
             }
 
-            Row {
+            Item {
                 visible: root.pendingUpdatesCount > 0
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 5
+                width: notchUpdRow.implicitWidth + 10
+                height: 22
 
-                Rectangle {
-                    width: 6
-                    height: 6
-                    radius: 3
-                    color: "#D71921"
-                    anchors.verticalCenter: parent.verticalCenter
+                Row {
+                    id: notchUpdRow
+                    anchors.centerIn: parent
+                    spacing: 5
+
+                    Rectangle {
+                        width: 6
+                        height: 6
+                        radius: 3
+                        color: "#D71921"
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "↑ " + root.pendingUpdatesCount
+                        font.family: fontNdot57.name || "monospace"
+                        font.pixelSize: 14
+                        color: "#FFFFFF"
+                    }
                 }
 
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "↑ " + root.pendingUpdatesCount
-                    font.family: fontNdot57.name || "monospace"
-                    font.pixelSize: 14
-                    color: "#FFFFFF"
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        root.showStatusPeek = false;
+                        if (root.settingsRef) root.settingsRef.openTab("updates");
+                    }
                 }
             }
             }

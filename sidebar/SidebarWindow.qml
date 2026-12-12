@@ -596,10 +596,8 @@ PanelWindow {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                if (root.notchRef && root.notchRef.updatesData) {
-                                    var d = root.notchRef.updatesData;
-                                    root.showToast("UPDATES: " + (d.dnf_count || 0) + " DNF · " + (d.flatpak_count || 0) + " FLATPAK");
-                                }
+                                root.close();
+                                if (root.settingsRef) root.settingsRef.openTab("updates");
                             }
                         }
                     }

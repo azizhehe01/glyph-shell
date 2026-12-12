@@ -16,6 +16,14 @@ DECOR_FILE = os.path.join(SHELL_DIR, "hypr", "decorations.lua")
 ANIM_FILE = os.path.join(SHELL_DIR, "hypr", "animations.lua")
 GAMEMODE_STATE = os.path.expanduser("~/.cache/glyph-shell/gamemode-enabled")
 GAMEMODE_SCRIPT = os.path.expanduser("~/.config/hypr/scripts/gamemode.sh")
+SHELL_PREFS_FILE = os.path.expanduser("~/.cache/glyph-shell/shell_settings.json")
+
+SHELL_DEFAULTS = {
+    "notch_auto_hide": "any_window",
+    "volume_timeout_ms": 1000,
+    "brightness_timeout_ms": 1000,
+}
+VALID_AUTO_HIDE = {"any_window", "not_antigravity", "antigravity", "never"}
 
 DEFAULTS = {
     "inactive_opacity": 0.30,
@@ -77,6 +85,36 @@ def _extract_bool(text, pattern, default):
     return default
 
 
+def _load_shell_prefs():
+    prefs = dict(SHELL_DEFAULTS)
+    if os.path.exists(SHELL_PREFS_FILE):
+        try:
+            with open(SHELL_PREFS_FILE, "r", encoding="utf-8") as f:
+                raw = json.load(f)
+            if isinstance(raw, dict):
+                ah = str(raw.get("notch_auto_hide", prefs["notch_auto_hide"]))
+                if ah in VALID_AUTO_HIDE:
+                    prefs["notch_auto_hide"] = ah
+                if "volume_timeout_ms" in raw:
+                    prefs["volume_timeout_ms"] = max(600, min(3000, int(raw["volume_timeout_ms"])))
+                if "brightness_timeout_ms" in raw:
+                    prefs["brightness_timeout_ms"] = max(600, min(3000, int(raw["brightness_timeout_ms"])))
+        except Exception:
+            pass
+    return prefs
+
+
+def _save_shell_prefs(prefs):
+    try:
+        os.makedirs(os.path.dirname(SHELL_PREFS_FILE), exist_ok=True)
+        tmp = SHELL_PREFS_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(prefs, f, indent=2)
+        os.replace(tmp, SHELL_PREFS_FILE)
+    except Exception:
+        pass
+
+
 def get_settings():
     decor = _read_text(DECOR_FILE)
     anim = _read_text(ANIM_FILE)
@@ -86,6 +124,7 @@ def get_settings():
     if bm:
         blur_block = bm.group(1)
 
+    sh = _load_shell_prefs()
     return {
         "inactive_opacity": round(_extract_float(decor, r"inactive_opacity\s*=\s*([0-9.]+)", DEFAULTS["inactive_opacity"]), 2),
         "active_opacity": round(_extract_float(decor, r"active_opacity\s*=\s*([0-9.]+)", DEFAULTS["active_opacity"]), 2),
@@ -97,6 +136,9 @@ def get_settings():
         "blur_passes": _extract_int(blur_block, r"passes\s*=\s*(\d+)", DEFAULTS["blur_passes"]),
         "animations_enabled": _extract_bool(anim, r"animations\s*=\s*\{\s*enabled\s*=\s*(true|false)", DEFAULTS["animations_enabled"]),
         "gamemode": os.path.exists(GAMEMODE_STATE),
+        "notch_auto_hide": sh["notch_auto_hide"],
+        "volume_timeout_ms": sh["volume_timeout_ms"],
+        "brightness_timeout_ms": sh["brightness_timeout_ms"],
     }
 
 
@@ -225,6 +267,18 @@ if __name__ == "__main__":
             _, hypr_v, lua_v = _coerce_value(k, raw_v)
             apply_hypr_keyword(k, hypr_v)
             persist_setting(k, lua_v)
+        print(json.dumps(get_settings()))
+    elif cmd == "set-shell" and len(sys.argv) >= 4:
+        k, raw_v = sys.argv[2], sys.argv[3]
+        prefs = _load_shell_prefs()
+        if k == "notch_auto_hide" and raw_v in VALID_AUTO_HIDE:
+            prefs["notch_auto_hide"] = raw_v
+        elif k in ("volume_timeout_ms", "brightness_timeout_ms"):
+            try:
+                prefs[k] = max(600, min(3000, int(round(float(raw_v)))))
+            except Exception:
+                pass
+        _save_shell_prefs(prefs)
         print(json.dumps(get_settings()))
     elif cmd == "gamemode":
         if os.path.exists(GAMEMODE_SCRIPT):

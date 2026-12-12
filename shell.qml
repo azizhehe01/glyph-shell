@@ -34,6 +34,7 @@ ShellRoot {
 
     NotchWindow {
         id: topNotch
+        settingsRef: glyphSettings
     }
 
     SidebarWindow {
