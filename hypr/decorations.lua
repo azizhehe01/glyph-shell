@@ -10,10 +10,10 @@ hl.config({
     decoration = {
         rounding = 10,
         active_opacity = 1.00,
-        inactive_opacity = 0.35,
+        inactive_opacity = 0.75,
         fullscreen_opacity = 1.0,
         dim_inactive = true,
-        dim_strength = 0.10,
+        dim_strength = 0.00,
         rounding_power = 2,
 
         shadow = {
@@ -26,7 +26,7 @@ hl.config({
         blur = {
             enabled   = true,
             size      = 1,
-            passes    = 2,
+            passes    = 1,
             new_optimizations = on,
             ignore_opacity = true,
             xray = false,

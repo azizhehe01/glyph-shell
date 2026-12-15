@@ -3230,16 +3230,44 @@ PanelWindow {
                             font.bold: modelData.is_connected
                             color: modelData.is_connected ? "#FFFFFF" : "#D0D0D0"
                             elide: Text.ElideRight
-                            width: 145
+                            width: (modelData.is_connected && modelData.codec && modelData.codec.length > 0) ? 112 : 145
                         }
                     }
 
-                    // Right Side: Battery % (if available) + Action Pill
+                    // Right Side: Codec Pill + Battery % (if available) + Action Pill
                     Row {
                         anchors.right: parent.right
                         anchors.rightMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 8
+                        spacing: 7
+
+                        // Audio Codec Badge (LDAC / AAC / SBC / aptX / etc.)
+                        Rectangle {
+                            id: codecBadge
+                            visible: modelData.is_connected && modelData.codec !== undefined && modelData.codec.length > 0
+                            height: 17
+                            width: codecLabel.implicitWidth + 10
+                            radius: 5
+                            anchors.verticalCenter: parent.verticalCenter
+                            readonly property bool isHiRes: {
+                                var c = (modelData.codec || "").toUpperCase();
+                                return c === "LDAC" || c.indexOf("APTX") === 0 || c.indexOf("LC3") === 0 || c === "SBC-XQ";
+                            }
+                            color: isHiRes ? "#1F1908" : "#181818"
+                            border.width: 1
+                            border.color: isHiRes ? "#B8891E" : "#383838"
+
+                            Text {
+                                id: codecLabel
+                                anchors.centerIn: parent
+                                text: modelData.codec || ""
+                                font.family: fontNMono.name || "monospace"
+                                font.pixelSize: 8
+                                font.letterSpacing: 0.6
+                                font.bold: true
+                                color: codecBadge.isHiRes ? "#F7C948" : "#C8C8C8"
+                            }
+                        }
 
                         Text {
                             visible: modelData.battery !== undefined && modelData.battery >= 0

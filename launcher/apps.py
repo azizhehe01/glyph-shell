@@ -87,8 +87,18 @@ ICON_DIRS = [
     "/usr/share/icons/Adwaita/scalable/apps",
     "/usr/share/icons/Adwaita/symbolic/apps",
     "/usr/share/pixmaps",
+    "/var/lib/flatpak/exports/share/icons/hicolor/512x512/apps",
+    "/var/lib/flatpak/exports/share/icons/hicolor/256x256/apps",
     "/var/lib/flatpak/exports/share/icons/hicolor/128x128/apps",
     "/var/lib/flatpak/exports/share/icons/hicolor/scalable/apps",
+    "/var/lib/flatpak/exports/share/icons/hicolor/64x64/apps",
+    "/var/lib/flatpak/exports/share/icons/hicolor/48x48/apps",
+    os.path.expanduser("~/.local/share/flatpak/exports/share/icons/hicolor/512x512/apps"),
+    os.path.expanduser("~/.local/share/flatpak/exports/share/icons/hicolor/256x256/apps"),
+    os.path.expanduser("~/.local/share/flatpak/exports/share/icons/hicolor/128x128/apps"),
+    os.path.expanduser("~/.local/share/flatpak/exports/share/icons/hicolor/scalable/apps"),
+    os.path.expanduser("~/.local/share/flatpak/exports/share/icons/hicolor/64x64/apps"),
+    os.path.expanduser("~/.local/share/flatpak/exports/share/icons/hicolor/48x48/apps"),
 ]
 
 ICON_CACHE = {}

@@ -16,10 +16,66 @@ def _run_bt(args, timeout=3):
         return ""
 
 
+CODEC_LABELS = {
+    "ldac": "LDAC",
+    "aac": "AAC",
+    "sbc": "SBC",
+    "sbc_xq": "SBC-XQ",
+    "aptx": "aptX",
+    "aptx_hd": "aptX HD",
+    "aptx_ll": "aptX LL",
+    "aptx_ll_duplex": "aptX LL",
+    "faststream": "FastStream",
+    "faststream_duplex": "FastStream",
+    "lc3": "LC3",
+    "lc3plus_hr": "LC3+",
+    "opus_05": "Opus",
+    "opus_05_51": "Opus",
+    "opus_05_71": "Opus",
+    "opus_05_duplex": "Opus",
+    "opus_05_pro": "Opus",
+    "opus_g": "Opus",
+    "msbc": "mSBC",
+    "cvsd": "CVSD",
+}
+
+
+def _get_bt_codecs():
+    """Return {MAC_UPPER: codec_label} for connected Bluetooth audio sinks via PipeWire/pactl."""
+    codecs = {}
+    try:
+        out = subprocess.check_output(
+            ["pactl", "--format=json", "list", "sinks"],
+            stderr=subprocess.DEVNULL,
+            timeout=1.5,
+        ).decode("utf-8", errors="ignore")
+        sinks = json.loads(out)
+        for s in sinks:
+            name = s.get("name", "")
+            props = s.get("properties", {}) or {}
+            if "bluez" not in name and props.get("device.api") != "bluez5":
+                continue
+            raw_codec = (props.get("api.bluez5.codec") or "").strip().lower()
+            if not raw_codec:
+                continue
+            mac = (props.get("api.bluez5.address") or "").strip().upper()
+            if not mac:
+                m = re.search(r"bluez_output\.([0-9A-Fa-f_]{17})", name)
+                if m:
+                    mac = m.group(1).replace("_", ":").upper()
+            if mac:
+                label = CODEC_LABELS.get(raw_codec, raw_codec.upper().replace("_", " "))
+                codecs[mac] = label
+    except Exception:
+        pass
+    return codecs
+
+
 def get_bt_status(do_scan=False):
     data = {
         "bt_enabled": False,
         "active_device": "",
+        "active_codec": "",
         "connected_count": 0,
         "devices": [],
     }
@@ -101,7 +157,17 @@ def get_bt_status(do_scan=False):
             "is_paired": is_paired,
             "icon_type": icon_cat,
             "battery": battery_pct,
+            "codec": "",
         })
+
+    if data["connected_count"] > 0:
+        codec_map = _get_bt_codecs()
+        for dev in data["devices"]:
+            if dev["is_connected"]:
+                c = codec_map.get(dev["mac"].upper(), "")
+                dev["codec"] = c
+                if c and not data["active_codec"]:
+                    data["active_codec"] = c
 
     data["devices"].sort(key=lambda d: (
         not d["is_connected"],
