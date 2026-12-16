@@ -196,14 +196,20 @@ def connect_bt(mac):
     is_paired = any(line.strip().startswith("Paired:") and "yes" in line.lower() for line in info_out.splitlines())
     if not is_paired:
         subprocess.run(["bluetoothctl", "pair", mac], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=12)
+    # Temporarily trust during manual connect so A2DP/AVRCP back-channels authorize cleanly,
+    # then untrust immediately so the device cannot auto-connect on its own later.
     subprocess.run(["bluetoothctl", "trust", mac], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
-    subprocess.run(["bluetoothctl", "connect", mac], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+    try:
+        subprocess.run(["bluetoothctl", "connect", mac], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+    finally:
+        subprocess.run(["bluetoothctl", "untrust", mac], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
     return get_bt_status(do_scan=False)
 
 
 def disconnect_bt(mac):
     if not mac:
         return get_bt_status(do_scan=False)
+    subprocess.run(["bluetoothctl", "untrust", mac], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
     subprocess.run(["bluetoothctl", "disconnect", mac], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
     return get_bt_status(do_scan=False)
 

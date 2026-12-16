@@ -8,7 +8,7 @@ hl.config({
         focus_on_activate = true,
     },
     decoration = {
-        rounding = 10,
+        rounding = 6,
         active_opacity = 1.00,
         inactive_opacity = 0.75,
         fullscreen_opacity = 1.0,
