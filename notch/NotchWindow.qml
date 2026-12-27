@@ -122,6 +122,37 @@ PanelWindow {
     readonly property real volumeLevel: audioReady ? audioSink.audio.volume : 0.0
     readonly property bool isMuted: audioReady ? audioSink.audio.muted : false
     readonly property int volumePercent: isMuted ? 0 : Math.round(volumeLevel * 100)
+    readonly property string audioOutputKind: {
+        if (!audioReady || !audioSink) return "speaker";
+        var props = audioSink.properties || ({});
+        var blob = (
+            (audioSink.name || "") + " " +
+            (audioSink.description || "") + " " +
+            (audioSink.nickname || "") + " " +
+            (props["node.name"] || "") + " " +
+            (props["node.description"] || "") + " " +
+            (props["media.name"] || "") + " " +
+            (props["device.api"] || "") + " " +
+            (props["device.icon_name"] || "") + " " +
+            (props["device.form_factor"] || "") + " " +
+            (props["device.bus"] || "")
+        ).toLowerCase();
+
+        var twsKeys = ["tws", "tozo", "aerosound", "buds", "airpods", "pods", "earbuds", "freebuds", "wf-", "ear (", "in-ear", "iem"];
+        for (var i = 0; i < twsKeys.length; i++) {
+            if (blob.indexOf(twsKeys[i]) !== -1) return "tws";
+        }
+        if (blob.indexOf("headphone") !== -1 || blob.indexOf("headset") !== -1 ||
+            blob.indexOf("bluez") !== -1 || blob.indexOf("bluetooth") !== -1 ||
+            blob.indexOf("fiio") !== -1 || blob.indexOf("eh13") !== -1 ||
+            blob.indexOf("handsfree") !== -1) {
+            return "headphone";
+        }
+        if (blob.indexOf("hdmi") !== -1 || blob.indexOf("displayport") !== -1 || blob.indexOf("video-display") !== -1) {
+            return "hdmi";
+        }
+        return "speaker";
+    }
 
     // Keep default audio sink properties live and responsive
     PwObjectTracker { objects: audioSink !== null ? [audioSink] : [] }
@@ -1868,18 +1899,36 @@ PanelWindow {
             Behavior on opacity { NumberAnimation { duration: root.animDuration; easing.type: Easing.OutCubic } }
             Behavior on scale   { NumberAnimation { duration: root.animDuration; easing.type: Easing.OutCubic } }
 
-            // 1. Dot-Matrix Speaker Icon
+            // 1. Dynamic Dot-Matrix Audio Output Icon (Speaker / Headphone / TWS / HDMI)
             Item {
-                width: 18
-                height: 18
+                width: 19
+                height: 19
                 anchors.verticalCenter: parent.verticalCenter
 
                 Image {
                     anchors.fill: parent
-                    source: root.isMuted
-                        ? Qt.resolvedUrl("../assets/volume-mute-dot.svg")
-                        : Qt.resolvedUrl("../assets/volume-dot.svg")
-                    sourceSize: Qt.size(18, 18)
+                    source: {
+                        if (root.audioOutputKind === "tws") return Qt.resolvedUrl("../assets/volume-tws-dot.svg");
+                        if (root.audioOutputKind === "headphone") return Qt.resolvedUrl("../assets/volume-headphone-dot.svg");
+                        if (root.audioOutputKind === "hdmi") return Qt.resolvedUrl("../assets/volume-hdmi-dot.svg");
+                        return root.isMuted
+                            ? Qt.resolvedUrl("../assets/volume-mute-dot.svg")
+                            : Qt.resolvedUrl("../assets/volume-dot.svg");
+                    }
+                    sourceSize: Qt.size(38, 38)
+                    opacity: (root.isMuted && root.audioOutputKind !== "speaker") ? 0.42 : 1.0
+                    Behavior on opacity { NumberAnimation { duration: 120 } }
+                }
+
+                // Subtle Nothing Red mute dot on non-speaker icons when muted
+                Rectangle {
+                    visible: root.isMuted && root.audioOutputKind !== "speaker"
+                    width: 6
+                    height: 6
+                    radius: 3
+                    color: "#D71921"
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
                 }
 
                 MouseArea {

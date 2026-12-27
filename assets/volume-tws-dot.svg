@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="none">
+  <!-- Nothing OS Dot-Matrix TWS Earbuds (Pair with Stems) -->
+  <g fill="#FFFFFF" fill-opacity="0.95">
+    <!-- Left Earbud Head -->
+    <circle cx="5" cy="4.2" r="1.1"/>
+    <circle cx="7.2" cy="4.2" r="1.1"/>
+    <circle cx="3.2" cy="6.2" r="1.1"/>
+    <circle cx="5.2" cy="6.2" r="1.1"/>
+    <circle cx="7.4" cy="6.2" r="1.1"/>
+    <circle cx="4.8" cy="8.4" r="1.1"/>
+    <circle cx="7.2" cy="8.4" r="1.1"/>
+    <!-- Left Stem -->
+    <circle cx="6.8" cy="10.8" r="1.05"/>
+    <circle cx="6.8" cy="13.0" r="1.05"/>
+    <circle cx="6.8" cy="15.2" r="1.05"/>
+
+    <!-- Right Earbud Head -->
+    <circle cx="12.8" cy="4.2" r="1.1"/>
+    <circle cx="15" cy="4.2" r="1.1"/>
+    <circle cx="12.6" cy="6.2" r="1.1"/>
+    <circle cx="14.8" cy="6.2" r="1.1"/>
+    <circle cx="16.8" cy="6.2" r="1.1"/>
+    <circle cx="12.8" cy="8.4" r="1.1"/>
+    <circle cx="15.2" cy="8.4" r="1.1"/>
+    <!-- Right Stem -->
+    <circle cx="13.2" cy="10.8" r="1.05"/>
+    <circle cx="13.2" cy="13.0" r="1.05"/>
+    <circle cx="13.2" cy="15.2" r="1.05"/>
+  </g>
+</svg>
