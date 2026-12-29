@@ -105,6 +105,8 @@ PanelWindow {
         "weather_meta": "78% · 14 KM/H",
         "battery_pct": 100,
         "battery_status": "Full",
+        "cpu_pct": 0,
+        "cpu_temp": "--°C",
         "ram_pct": 35,
         "ram_used": "5.6G",
         "lyrics": [],
@@ -870,7 +872,7 @@ PanelWindow {
                 }
             }
 
-            // Right Column Top: Circular Ring Gauges Card (Battery, RAM, Root /, Home /home)
+            // Right Column Top: Circular Ring Gauges Card (Battery, CPU, RAM, Disk)
             FrostedCard {
                 id: sysMonitorCard
                 x: row3.leftColW + root.gridGap
@@ -898,6 +900,14 @@ PanelWindow {
                                     : root.sysRingGreen
                             },
                             {
+                                icon: "",
+                                pct: root.stats.cpu_pct !== undefined ? root.stats.cpu_pct : 0,
+                                label: "CPU · " + (root.stats.cpu_temp || "--°C"),
+                                ringColor: (root.stats.cpu_pct !== undefined && root.stats.cpu_pct >= 85)
+                                    ? root.sysRingDanger
+                                    : ((root.stats.cpu_pct !== undefined && root.stats.cpu_pct >= 65) ? root.sysRingWarn : root.sysRingGreen)
+                            },
+                            {
                                 icon: "󰍛",
                                 pct: root.stats.ram_pct !== undefined ? root.stats.ram_pct : 35,
                                 label: "RAM · " + (root.stats.ram_used || "5.6G"),
@@ -908,16 +918,8 @@ PanelWindow {
                             {
                                 icon: "󰋊",
                                 pct: root.stats.root_pct !== undefined ? root.stats.root_pct : 16,
-                                label: "ROOT · " + ((root.stats.root_used || "116G").split(" ")[0] + "G"),
+                                label: "DISK · " + ((root.stats.root_used || "116G").split(" ")[0] + "G"),
                                 ringColor: (root.stats.root_pct !== undefined && root.stats.root_pct >= 85)
-                                    ? root.sysRingDanger
-                                    : root.sysRingGreen
-                            },
-                            {
-                                icon: "󱂵",
-                                pct: root.stats.home_pct !== undefined ? root.stats.home_pct : 16,
-                                label: "HOME · " + ((root.stats.home_used || "116G").split(" ")[0] + "G"),
-                                ringColor: (root.stats.home_pct !== undefined && root.stats.home_pct >= 85)
                                     ? root.sysRingDanger
                                     : root.sysRingGreen
                             }

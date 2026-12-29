@@ -216,7 +216,64 @@ except Exception:
     data["home_total"] = "712.8 GB"
     data["home_pct"] = 16
 
-# 1b. RAM / Memory usage (/proc/meminfo)
+# 1b. CPU usage (/proc/stat delta, zero-sleep) & CPU package temperature
+data["cpu_pct"] = 0
+data["cpu_temp"] = "--°C"
+try:
+    cpu_state_file = "/tmp/glyph_cpu_prev.json"
+    with open("/proc/stat", "r") as f:
+        parts = f.readline().split()
+    if parts and parts[0] == "cpu":
+        vals = [int(x) for x in parts[1:]]
+        idle = vals[3] + (vals[4] if len(vals) > 4 else 0)
+        total = sum(vals)
+        prev_total, prev_idle = 0, 0
+        if os.path.exists(cpu_state_file):
+            try:
+                with open(cpu_state_file, "r") as pf:
+                    pd = json.load(pf)
+                    prev_total = int(pd.get("total", 0))
+                    prev_idle = int(pd.get("idle", 0))
+            except Exception:
+                pass
+        with open(cpu_state_file, "w") as pf:
+            json.dump({"total": total, "idle": idle}, pf)
+        dt = total - prev_total
+        di = idle - prev_idle
+        if prev_total > 0 and dt > 0:
+            data["cpu_pct"] = max(0, min(100, round(100.0 * (dt - di) / dt)))
+except Exception:
+    pass
+
+try:
+    temp_val = None
+    for hw in sorted(glob.glob("/sys/class/hwmon/hwmon*")):
+        name_p = os.path.join(hw, "name")
+        t_p = os.path.join(hw, "temp1_input")
+        if os.path.exists(name_p) and os.path.exists(t_p):
+            with open(name_p, "r") as f:
+                nm = f.read().strip().lower()
+            if nm in ("coretemp", "k10temp", "zenpower"):
+                with open(t_p, "r") as f:
+                    temp_val = int(f.read().strip())
+                break
+    if temp_val is None:
+        for tz in sorted(glob.glob("/sys/class/thermal/thermal_zone*")):
+            tp_p = os.path.join(tz, "type")
+            tv_p = os.path.join(tz, "temp")
+            if os.path.exists(tp_p) and os.path.exists(tv_p):
+                with open(tp_p, "r") as f:
+                    tt = f.read().strip().lower()
+                if "pkg_temp" in tt or "cpu" in tt:
+                    with open(tv_p, "r") as f:
+                        temp_val = int(f.read().strip())
+                    break
+    if temp_val is not None and temp_val > 0:
+        data["cpu_temp"] = f"{round(temp_val / 1000.0)}°C"
+except Exception:
+    pass
+
+# 1c. RAM / Memory usage (/proc/meminfo)
 data["ram_pct"] = 35
 data["ram_used"] = "5.6G"
 try:
