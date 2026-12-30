@@ -702,6 +702,13 @@ PanelWindow {
         disconnectBtProc.running = true;
     }
 
+    function forgetBtDevice(mac: string): void {
+        root.busyBtMac = mac;
+        forgetBtProc.targetMac = mac;
+        forgetBtProc.running = false;
+        forgetBtProc.running = true;
+    }
+
     IpcHandler {
         target: "bluetooth"
         function toggle(): void { root.toggleBluetoothMenu(); }
@@ -762,6 +769,22 @@ PanelWindow {
         id: disconnectBtProc
         property string targetMac: ""
         command: ["python3", Quickshell.shellDir + "/notch/bluetooth.py", "disconnect", targetMac]
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.busyBtMac = "";
+                try {
+                    let raw = this.text.trim();
+                    if (raw) root.btData = JSON.parse(raw);
+                } catch (e) {}
+            }
+        }
+    }
+
+    Process {
+        id: forgetBtProc
+        property string targetMac: ""
+        command: ["python3", Quickshell.shellDir + "/notch/bluetooth.py", "forget", targetMac]
         running: false
         stdout: StdioCollector {
             onStreamFinished: {
@@ -3283,12 +3306,28 @@ PanelWindow {
                         }
                     }
 
-                    // Right Side: Codec Pill + Battery % (if available) + Action Pill
+                    MouseArea {
+                        id: btMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (btRow.isBusy) return;
+                            if (modelData.is_connected) {
+                                root.disconnectBtDevice(modelData.mac);
+                            } else {
+                                root.connectBtDevice(modelData.mac);
+                            }
+                        }
+                    }
+
+                    // Right Side: Codec Pill + Battery % + Action Pill + Forget Button
                     Row {
                         anchors.right: parent.right
                         anchors.rightMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 7
+                        spacing: 6
+                        z: 2
 
                         // Audio Codec Badge (LDAC / AAC / SBC / aptX / etc.)
                         Rectangle {
@@ -3356,19 +3395,32 @@ PanelWindow {
                                     : (modelData.is_connected && !btMouse.containsMouse ? "#88FF88" : "#FFFFFF")
                             }
                         }
-                    }
 
-                    MouseArea {
-                        id: btMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            if (btRow.isBusy) return;
-                            if (modelData.is_connected) {
-                                root.disconnectBtDevice(modelData.mac);
-                            } else {
-                                root.connectBtDevice(modelData.mac);
+                        // Forget / Unpair Button (shown on paired devices)
+                        Rectangle {
+                            visible: modelData.is_paired && !btRow.isBusy
+                            width: 20
+                            height: 20
+                            radius: 6
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: forgetMa.containsMouse ? "#D71921" : "#181818"
+                            border.width: 1
+                            border.color: forgetMa.containsMouse ? "#D71921" : "#2C2C2C"
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "󰆴"
+                                font.family: "FiraCode Nerd Font"
+                                font.pixelSize: 10
+                                color: forgetMa.containsMouse ? "#FFFFFF" : "#777777"
+                            }
+
+                            MouseArea {
+                                id: forgetMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.forgetBtDevice(modelData.mac)
                             }
                         }
                     }
