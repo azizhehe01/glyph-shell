@@ -40,8 +40,10 @@ PanelWindow {
 
     property var allItems: []
     property string searchQuery: ""
-    property string filterMode: "all" // "all", "app", "folder"
+    property string filterMode: "all" // "all", "app", "folder", "link"
     property int selectedIndex: 0
+    property bool showAddLinkForm: false
+    property bool savingLink: false
 
     // Typography
     FontLoader { id: fontNdot55; source: Qt.resolvedUrl("../assets/fonts/Ndot55-Regular.otf") }
@@ -99,6 +101,52 @@ PanelWindow {
                 } catch (e) {}
             }
         }
+    }
+
+    Process {
+        id: addLinkProc
+        property string linkName: ""
+        property string linkUrl: ""
+        command: ["python3", Quickshell.shellDir + "/launcher/apps.py", "add-link", linkName, linkUrl]
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.savingLink = false;
+                root.showAddLinkForm = false;
+                linkNameInput.text = "";
+                linkUrlInput.text = "";
+                root.refreshItems();
+                searchInput.forceActiveFocus();
+            }
+        }
+    }
+
+    Process {
+        id: removeLinkProc
+        property string linkId: ""
+        command: ["python3", Quickshell.shellDir + "/launcher/apps.py", "remove-link", linkId]
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: root.refreshItems()
+        }
+    }
+
+    function submitNewLink(): void {
+        var nm = linkNameInput.text.trim();
+        var ur = linkUrlInput.text.trim();
+        if (!nm || !ur || root.savingLink) return;
+        root.savingLink = true;
+        addLinkProc.linkName = nm;
+        addLinkProc.linkUrl = ur;
+        addLinkProc.running = false;
+        addLinkProc.running = true;
+    }
+
+    function deleteQuicklink(lid: string): void {
+        if (!lid) return;
+        removeLinkProc.linkId = lid;
+        removeLinkProc.running = false;
+        removeLinkProc.running = true;
     }
 
     function refreshItems(): void {
@@ -194,6 +242,14 @@ PanelWindow {
                 "open-folder",
                 it.path
             ]);
+        } else if (it.type === "link") {
+            Quickshell.execDetached([
+                "python3",
+                Quickshell.shellDir + "/launcher/apps.py",
+                "open-link",
+                it.url,
+                it.id || ""
+            ]);
         } else {
             Quickshell.execDetached([
                 "python3",
@@ -209,6 +265,7 @@ PanelWindow {
     function cycleFilterMode(): void {
         if (root.filterMode === "all") root.filterMode = "app";
         else if (root.filterMode === "app") root.filterMode = "folder";
+        else if (root.filterMode === "folder") root.filterMode = "link";
         else root.filterMode = "all";
     }
 
@@ -217,6 +274,7 @@ PanelWindow {
         root.searchQuery = "";
         root.filterMode = "all";
         root.selectedIndex = 0;
+        root.showAddLinkForm = false;
         searchInput.text = "";
         root.showWindow = true;
         root.isOpen = true;
@@ -406,20 +464,21 @@ PanelWindow {
                         }
                     }
 
-                    // Filter Mode Pills: [ ALL ] [ APPS ] [ FOLDERS ]
+                    // Filter Mode Pills: [ ALL ] [ APPS ] [ FOLDERS ] [ LINKS ] + [ + ]
                     Row {
-                        spacing: 6
+                        spacing: 5
 
                         Repeater {
                             model: [
                                 { key: "all", label: "ALL" },
                                 { key: "app", label: "APPS" },
-                                { key: "folder", label: "FOLDERS" }
+                                { key: "folder", label: "FOLDERS" },
+                                { key: "link", label: "LINKS" }
                             ]
 
                             delegate: Rectangle {
                                 readonly property bool active: root.filterMode === modelData.key
-                                width: pillText.implicitWidth + 18
+                                width: pillText.implicitWidth + 16
                                 height: 28
                                 radius: 14
                                 color: active
@@ -448,6 +507,182 @@ PanelWindow {
                                 }
                             }
                         }
+
+                        // Add Quicklink (+ LINK) Button
+                        Rectangle {
+                            width: 28
+                            height: 28
+                            radius: 14
+                            color: root.showAddLinkForm
+                                ? "#D71921"
+                                : (addLinkBtnMa.containsMouse ? Qt.rgba(0.84, 0.10, 0.13, 0.35) : Qt.rgba(1.0, 1.0, 1.0, 0.08))
+                            border.width: 1
+                            border.color: root.showAddLinkForm ? "#D71921" : Qt.rgba(1.0, 1.0, 1.0, 0.18)
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: root.showAddLinkForm ? "✕" : "+"
+                                font.family: fontNMono.name || "monospace"
+                                font.pixelSize: root.showAddLinkForm ? 10 : 14
+                                font.bold: true
+                                color: "#FFFFFF"
+                            }
+
+                            MouseArea {
+                                id: addLinkBtnMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    root.showAddLinkForm = !root.showAddLinkForm;
+                                    if (root.showAddLinkForm) {
+                                        linkNameInput.forceActiveFocus();
+                                    } else {
+                                        searchInput.forceActiveFocus();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // =================================================================
+            // 1B. INLINE ADD QUICKLINK FORM (toggled via '+' button)
+            // =================================================================
+            Rectangle {
+                visible: root.showAddLinkForm
+                Layout.fillWidth: true
+                Layout.preferredHeight: 44
+                radius: 14
+                color: Qt.rgba(0.04, 0.05, 0.07, 0.84)
+                border.width: 1
+                border.color: Qt.rgba(0.84, 0.10, 0.13, 0.55)
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 8
+                    spacing: 8
+
+                    Text {
+                        text: "● NEW LINK"
+                        font.family: fontNMono.name || "monospace"
+                        font.pixelSize: 9
+                        font.bold: true
+                        font.letterSpacing: 0.8
+                        color: "#D71921"
+                    }
+
+                    Rectangle {
+                        Layout.preferredWidth: 148
+                        Layout.preferredHeight: 28
+                        radius: 8
+                        color: Qt.rgba(1, 1, 1, 0.07)
+                        border.width: 1
+                        border.color: linkNameInput.activeFocus ? Qt.rgba(1, 1, 1, 0.35) : Qt.rgba(1, 1, 1, 0.12)
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: parent.left
+                            anchors.leftMargin: 8
+                            text: "NAME (e.g. GitHub)"
+                            visible: linkNameInput.text.length === 0
+                            font.family: fontNMono.name || "monospace"
+                            font.pixelSize: 10
+                            color: Qt.rgba(1, 1, 1, 0.35)
+                        }
+
+                        TextInput {
+                            id: linkNameInput
+                            anchors.fill: parent
+                            anchors.leftMargin: 8
+                            anchors.rightMargin: 8
+                            verticalAlignment: TextInput.AlignVCenter
+                            color: "#FFFFFF"
+                            selectionColor: "#D71921"
+                            font.family: fontNMono.name || "monospace"
+                            font.pixelSize: 11
+                            clip: true
+                            Keys.onPressed: (event) => {
+                                if (event.key === Qt.Key_Tab || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                    linkUrlInput.forceActiveFocus();
+                                    event.accepted = true;
+                                } else if (event.key === Qt.Key_Escape) {
+                                    root.showAddLinkForm = false;
+                                    searchInput.forceActiveFocus();
+                                    event.accepted = true;
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 28
+                        radius: 8
+                        color: Qt.rgba(1, 1, 1, 0.07)
+                        border.width: 1
+                        border.color: linkUrlInput.activeFocus ? Qt.rgba(1, 1, 1, 0.35) : Qt.rgba(1, 1, 1, 0.12)
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: parent.left
+                            anchors.leftMargin: 8
+                            text: "URL (e.g. github.com)"
+                            visible: linkUrlInput.text.length === 0
+                            font.family: fontNMono.name || "monospace"
+                            font.pixelSize: 10
+                            color: Qt.rgba(1, 1, 1, 0.35)
+                        }
+
+                        TextInput {
+                            id: linkUrlInput
+                            anchors.fill: parent
+                            anchors.leftMargin: 8
+                            anchors.rightMargin: 8
+                            verticalAlignment: TextInput.AlignVCenter
+                            color: "#FFFFFF"
+                            selectionColor: "#D71921"
+                            font.family: fontNMono.name || "monospace"
+                            font.pixelSize: 11
+                            clip: true
+                            Keys.onPressed: (event) => {
+                                if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                    root.submitNewLink();
+                                    event.accepted = true;
+                                } else if (event.key === Qt.Key_Escape) {
+                                    root.showAddLinkForm = false;
+                                    searchInput.forceActiveFocus();
+                                    event.accepted = true;
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.preferredWidth: 68
+                        Layout.preferredHeight: 28
+                        radius: 8
+                        color: saveLinkMa.containsMouse ? "#FF2A32" : "#D71921"
+                        opacity: (linkNameInput.text.trim().length > 0 && linkUrlInput.text.trim().length > 0 && !root.savingLink) ? 1.0 : 0.45
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: root.savingLink ? "..." : "SAVE"
+                            font.family: fontNMono.name || "monospace"
+                            font.pixelSize: 10
+                            font.bold: true
+                            color: "#FFFFFF"
+                        }
+
+                        MouseArea {
+                            id: saveLinkMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.submitNewLink()
+                        }
                     }
                 }
             }
@@ -475,6 +710,7 @@ PanelWindow {
 
                         readonly property bool isSelected: index === root.selectedIndex
                         readonly property bool isFolder: modelData.type === "folder"
+                        readonly property bool isLink: modelData.type === "link"
 
                         Rectangle {
                             anchors.fill: parent
@@ -526,21 +762,21 @@ PanelWindow {
                                         }
                                     }
 
-                                    // IDE Badge for Project Folders
+                                    // IDE / WEB Badge
                                     Rectangle {
-                                        visible: isFolder
+                                        visible: isFolder || isLink
                                         anchors.right: parent.right
                                         anchors.bottom: parent.bottom
                                         anchors.rightMargin: -4
                                         anchors.bottomMargin: -2
-                                        width: 24
+                                        width: 26
                                         height: 13
                                         radius: 6
-                                        color: "#D71921"
+                                        color: isFolder ? "#D71921" : "#1E88E5"
 
                                         Text {
                                             anchors.centerIn: parent
-                                            text: "IDE"
+                                            text: isFolder ? "IDE" : "WEB"
                                             font.family: fontNMono.name || "monospace"
                                             font.pixelSize: 7
                                             font.bold: true
@@ -563,17 +799,17 @@ PanelWindow {
                                     maximumLineCount: 1
                                 }
 
-                                // Subtitle Tag (APP vs IDE · FOLDER)
+                                // Subtitle Tag (APP vs IDE · FOLDER vs BRAVE · WEB)
                                 Text {
                                     width: parent.width
                                     horizontalAlignment: Text.AlignHCenter
-                                    text: isFolder ? "ANTIGRAVITY" : "APP"
+                                    text: isFolder ? "ANTIGRAVITY" : (isLink ? "BRAVE · WEB" : "APP")
                                     font.family: fontNMono.name || "monospace"
                                     font.pixelSize: 8
                                     font.letterSpacing: 0.8
                                     color: isFolder
                                         ? Qt.rgba(1.0, 0.45, 0.42, 0.90)
-                                        : Qt.rgba(1.0, 1.0, 1.0, 0.40)
+                                        : (isLink ? Qt.rgba(0.45, 0.78, 1.0, 0.90) : Qt.rgba(1.0, 1.0, 1.0, 0.40))
                                     elide: Text.ElideRight
                                     maximumLineCount: 1
                                 }
@@ -590,6 +826,37 @@ PanelWindow {
                                 onClicked: {
                                     root.selectedIndex = index;
                                     root.launchItem(modelData);
+                                }
+                            }
+
+                            // Hover Delete Button (✕) for Quicklinks
+                            Rectangle {
+                                visible: isLink && (cellMouse.containsMouse || delLinkMa.containsMouse)
+                                z: 5
+                                width: 18
+                                height: 18
+                                radius: 9
+                                anchors.top: parent.top
+                                anchors.right: parent.right
+                                anchors.topMargin: 5
+                                anchors.rightMargin: 5
+                                color: delLinkMa.containsMouse ? "#D71921" : Qt.rgba(0, 0, 0, 0.65)
+                                border.width: 1
+                                border.color: Qt.rgba(1, 1, 1, 0.22)
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "✕"
+                                    font.pixelSize: 8
+                                    color: "#FFFFFF"
+                                }
+
+                                MouseArea {
+                                    id: delLinkMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.deleteQuicklink(modelData.id)
                                 }
                             }
                         }
@@ -635,6 +902,9 @@ PanelWindow {
                         if (!cur) return list.length + " ITEMS";
                         if (cur.type === "folder") {
                             return "OPEN IN ANTIGRAVITY IDE  ·  " + cur.fullName;
+                        }
+                        if (cur.type === "link") {
+                            return "OPEN IN BRAVE  ·  " + cur.url;
                         }
                         return "LAUNCH APP  ·  " + cur.fullName.toUpperCase();
                     }
